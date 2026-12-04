@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { todayISO, addDays, startOfWeek, fmtDay, fmtDate, monthGrid, monthLabel } from "../lib/dates.js";
+import { todayISO, addDays, startOfWeek, fmtDay, fmtDate, monthGrid, monthLabel, shiftMonth } from "../lib/dates.js";
 
 describe("todayISO", () => {
   it("formats a given date as YYYY-MM-DD", () => {
@@ -94,5 +94,16 @@ describe("fmtDay / fmtDate / monthLabel", () => {
   it("monthLabel returns a month + year string", () => {
     expect(monthLabel("2026-03-16")).toMatch(/march/i);
     expect(monthLabel("2026-03-16")).toMatch(/2026/);
+  });
+});
+
+describe("shiftMonth", () => {
+  it("advances from the first day of a long month instead of remaining in that month", () => {
+    expect(shiftMonth("2026-01-01", 1)).toBe("2026-02-01");
+  });
+
+  it("handles month-end and calendar years in either direction", () => {
+    expect(shiftMonth("2026-12-31", 1)).toBe("2027-01-01");
+    expect(shiftMonth("2026-01-31", -1)).toBe("2025-12-01");
   });
 });

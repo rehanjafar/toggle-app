@@ -8,21 +8,23 @@ export default function ProfileGate({ onEnter }) {
   const [name, setName] = useState("");
   const [pin, setPin] = useState("");
   const [mode, setMode] = useState("pick");
+  const [error, setError] = useState("");
 
   useEffect(() => {
     setProfiles(loadProfiles());
   }, []);
 
-  function persistProfiles(list) {
-    setProfiles(list);
-    saveProfiles(list);
-  }
   function createProfile() {
     const trimmed = name.trim();
     if (!trimmed) return;
     if (profiles.some((p) => p.name.toLowerCase() === trimmed.toLowerCase())) return;
     const list = [...profiles, { name: trimmed, pin: pin.trim() }];
-    persistProfiles(list);
+    if (!saveProfiles(list)) {
+      setError("Couldn’t save this profile. Check that browser storage is enabled and has space.");
+      return;
+    }
+    setProfiles(list);
+    setError("");
     onEnter(trimmed);
   }
   function enterProfile(p) {
@@ -59,6 +61,7 @@ export default function ProfileGate({ onEnter }) {
               <button className="gate-submit" onClick={createProfile}>Start</button>
               {profiles.length > 0 && <button className="gate-cancel" onClick={() => setMode("pick")}>Back</button>}
             </div>
+            {error && <p className="storage-warn" role="alert">{error}</p>}
             <p className="gate-note">This PIN just keeps profiles separate on one shared device — it isn't secure account authentication. Everything stays in this browser, nothing is sent anywhere.</p>
           </div>
         )}

@@ -15,15 +15,10 @@ describe("estimateCalories", () => {
     expect(estimateCalories("grilled chicken breast plate")).toBe(165);
   });
 
-  it("documents a real ordering quirk: earlier generic entries shadow later specific ones", () => {
-    // CALORIE_TABLE lists "egg" (78) before "fried egg" (90). Since
-    // estimateCalories returns the FIRST substring match, any input
-    // containing the word "egg" — including "fried egg" — matches the
-    // generic "egg" entry first, so the dedicated "fried egg" entry is
-    // effectively unreachable today. This test isn't asserting desired
-    // behavior, it's pinning down actual behavior so a future table
-    // reorder is a deliberate choice, not a silent regression.
-    expect(estimateCalories("fried egg on toast")).toBe(78);
+  it("prefers specific phrases and ignores partial-word coincidences", () => {
+    expect(estimateCalories("fried egg on toast")).toBe(90);
+    expect(estimateCalories("Greek-yogurt bowl")).toBe(130);
+    expect(estimateCalories("pineapple")).toBe(250);
   });
 
   it("falls back to a default estimate for unrecognized food", () => {

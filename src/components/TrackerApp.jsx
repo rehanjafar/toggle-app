@@ -1,7 +1,7 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { ChevronLeft, ChevronRight, Flame, HelpCircle, LogOut, Plus, Trash2, X } from "lucide-react";
 import { todayISO, addDays, startOfWeek, fmtDay, fmtDate } from "../lib/dates.js";
-import { loadProfileData, saveProfileData, tutorialSeenKey } from "../lib/storage.js";
+import { loadProfileData, readStorage, saveProfileData, tutorialSeenKey, writeStorage } from "../lib/storage.js";
 import Paw from "./Paw.jsx";
 import CatMascot from "./CatMascot.jsx";
 import Tutorial from "./Tutorial.jsx";
@@ -19,6 +19,8 @@ const PRIORITY = {
 export default function TrackerApp({ profile, onSwitchProfile }) {
   const isWide = useIsWide();
   const [ready, setReady] = useState(false);
+  const loaded = useRef(null);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [habits, setHabits] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [photos, setPhotos] = useState({});
@@ -37,18 +39,27 @@ export default function TrackerApp({ profile, onSwitchProfile }) {
 
   useEffect(() => {
     const data = loadProfileData(profile);
+    loaded.current = data;
     setHabits(data.habits);
     setTasks(data.tasks);
     setPhotos(data.photos);
     setDiet(data.diet);
     setHours(data.hours);
     setReady(true);
-    if (!localStorage.getItem(tutorialSeenKey(profile))) setShowTutorial(true);
+    if (!readStorage(tutorialSeenKey(profile))) setShowTutorial(true);
   }, [profile]);
 
   useEffect(() => {
     if (!ready) return;
-    saveProfileData(profile, { habits, tasks, photos, diet, hours });
+    const data = { habits, tasks, photos, diet, hours };
+    // Do not overwrite stored data merely by opening the app.
+    if (Object.keys(data).every((key) => data[key] === loaded.current[key])) return;
+    if (saveProfileData(profile, data)) {
+      loaded.current = data;
+      setSaveFailed(false);
+    } else {
+      setSaveFailed(true);
+    }
   }, [habits, tasks, photos, diet, hours, ready, profile]);
 
   const today = todayISO();
@@ -56,7 +67,7 @@ export default function TrackerApp({ profile, onSwitchProfile }) {
 
   function closeTutorial() {
     setShowTutorial(false);
-    localStorage.setItem(tutorialSeenKey(profile), "1");
+    writeStorage(tutorialSeenKey(profile), "1");
   }
   function addHabit() {
     if (!newHabitName.trim()) return;
@@ -82,7 +93,7 @@ export default function TrackerApp({ profile, onSwitchProfile }) {
   function weekCompletion(h) { return weekDays.filter((iso) => h.log[iso]).length; }
   function addTask() {
     if (!newTaskName.trim()) return;
-    setTasks((ts) => [...ts, { id: crypto.randomUUID(), name: newTaskName.trim(), due: newTaskDue, priority: newTaskPriority, done: false }]);
+    setTasks((ts) => [...ts, { id: crypto.randomUUID(), name: newTaskName.trim(), due: newTaskDue || today, priority: newTaskPriority, done: false }]);
     setNewTaskName(""); setNewTaskDue(today); setNewTaskPriority("medium"); setShowAddTask(false);
   }
   function toggleTask(id) { setTasks((ts) => ts.map((t) => (t.id === id ? { ...t, done: !t.done } : t))); }
@@ -114,6 +125,7 @@ export default function TrackerApp({ profile, onSwitchProfile }) {
   return (
     <div className="tg-root">
       {showTutorial && <Tutorial onClose={closeTutorial} />}
+      {saveFailed && <p className="storage-warn" role="alert">Changes aren’t saved. If browser storage is full, remove a large photo before closing or switching profiles.</p>}
       <div className="whisker-banner">
         <svg viewBox="0 0 100 20" className="whisker-svg" preserveAspectRatio="none">
           <path d="M0 10 Q25 2 50 10 T100 10" stroke="#ff2d78" strokeWidth="0.6" fill="none" opacity="0.5" />
@@ -223,8 +235,8 @@ export default function TrackerApp({ profile, onSwitchProfile }) {
             <div className="add-form">
               <input autoFocus placeholder="what needs doing?" value={newTaskName} onChange={(e) => setNewTaskName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addTask()} />
               <div className="add-form-row">
-                <input type="date" value={newTaskDue} onChange={(e) => setNewTaskDue(e.target.value)} className="date-input" />
-                <select value={newTaskPriority} onChange={(e) => setNewTaskPriority(e.target.value)} className="priority-select"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
+                <input type="date" aria-label="Task due date" value={newTaskDue} onChange={(e) => setNewTaskDue(e.target.value)} className="date-input" />
+                <select aria-label="Task priority" value={newTaskPriority} onChange={(e) => setNewTaskPriority(e.target.value)} className="priority-select"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
               </div>
               <div className="add-form-row"><button className="primary-btn" onClick={addTask}>add</button><button className="ghost-btn" onClick={() => setShowAddTask(false)}><X size={16} /></button></div>
             </div>

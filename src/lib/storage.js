@@ -18,6 +18,24 @@ export const PROFILES_KEY = "toggle-profiles-v1";
 export const dataKey = (name) => `toggle-data-${name}`;
 export const tutorialSeenKey = (name) => `toggle-seen-tutorial-${name}`;
 
+export function readStorage(key, kind = "localStorage") {
+  try {
+    return globalThis[kind].getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function writeStorage(key, value, kind = "localStorage") {
+  try {
+    if (value === null) globalThis[kind].removeItem(key);
+    else globalThis[kind].setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function safeParse(raw, fallback) {
   if (!raw) return fallback;
   try {
@@ -29,7 +47,7 @@ function safeParse(raw, fallback) {
 }
 
 export function loadProfiles() {
-  const raw = localStorage.getItem(PROFILES_KEY);
+  const raw = readStorage(PROFILES_KEY);
   const parsed = safeParse(raw, []);
   if (!Array.isArray(parsed)) return [];
   // Guard against malformed entries (e.g. missing "name") rather than
@@ -50,14 +68,16 @@ export function saveProfiles(list) {
 // Returns a fully-shaped, validated data object for a profile so the rest
 // of the app never has to null-check "did this field exist in old data".
 export function loadProfileData(profileName) {
-  const raw = localStorage.getItem(dataKey(profileName));
+  const raw = readStorage(dataKey(profileName));
   const parsed = safeParse(raw, {});
   return {
-    habits: Array.isArray(parsed.habits) ? parsed.habits : [],
-    tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
-    photos: isPlainObject(parsed.photos) ? parsed.photos : {},
-    diet: isPlainObject(parsed.diet) ? parsed.diet : {},
-    hours: isPlainObject(parsed.hours) ? parsed.hours : {},
+    habits: records(parsed.habits, (h) => typeof h.name === "string" && isPlainObject(h.log)),
+    tasks: records(parsed.tasks, (t) => typeof t.name === "string" &&
+      isDateKey(t.due) && ["high", "medium", "low"].includes(t.priority) && typeof t.done === "boolean"),
+    photos: datesOfRecords(parsed.photos, (p) => typeof p.dataUrl === "string" && typeof p.note === "string"),
+    diet: datesOfRecords(parsed.diet, (e) => typeof e.name === "string" && Number.isFinite(e.calories) && e.calories >= 0),
+    hours: datesOfRecords(parsed.hours, (b) => typeof b.title === "string" &&
+      Array.isArray(b.items) && b.items.every((i) => hasId(i) && typeof i.label === "string" && typeof i.value === "string")),
   };
 }
 
@@ -78,12 +98,34 @@ function isPlainObject(v) {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
+function hasId(value) {
+  return isPlainObject(value) && typeof value.id === "string";
+}
+
+function isDateKey(value) {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+function records(value, valid) {
+  return Array.isArray(value) ? value.filter((item) => hasId(item) && valid(item)) : [];
+}
+
+function datesOfRecords(value, valid) {
+  if (!isPlainObject(value)) return {};
+  return Object.fromEntries(Object.entries(value)
+    .filter(([date, list]) => isDateKey(date) && Array.isArray(list))
+    .map(([date, list]) => [date, records(list, valid)]));
+}
+
 export function estimateStorageUsedMB() {
-  let total = 0;
-  for (const k in localStorage) {
-    if (Object.prototype.hasOwnProperty.call(localStorage, k)) {
-      total += (localStorage[k].length + k.length) * 2;
+  try {
+    let total = 0;
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key !== null) total += ((localStorage.getItem(key)?.length ?? 0) + key.length) * 2;
     }
+    return total / (1024 * 1024);
+  } catch {
+    return 0;
   }
-  return total / (1024 * 1024);
 }

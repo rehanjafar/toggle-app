@@ -40,6 +40,14 @@ export function monthGrid(iso) {
   return cells;
 }
 
+// Anchor navigation on the first day so every click advances exactly one month.
+export function shiftMonth(iso, n) {
+  const date = new Date(iso + "T00:00:00");
+  date.setDate(1);
+  date.setMonth(date.getMonth() + n);
+  return todayISO(date);
+}
+
 export function monthLabel(iso) {
   return new Date(iso + "T00:00:00").toLocaleDateString(undefined, { month: "long", year: "numeric" });
 }

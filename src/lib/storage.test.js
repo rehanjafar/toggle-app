@@ -67,10 +67,10 @@ describe("loadProfileData", () => {
   });
 
   it("keeps profiles isolated from each other under different keys", () => {
-    saveProfileData("Alice", { habits: [{ id: "a" }], tasks: [], photos: {}, diet: {}, hours: {} });
-    saveProfileData("Bob", { habits: [{ id: "b" }], tasks: [], photos: {}, diet: {}, hours: {} });
-    expect(loadProfileData("Alice").habits).toEqual([{ id: "a" }]);
-    expect(loadProfileData("Bob").habits).toEqual([{ id: "b" }]);
+    saveProfileData("Alice", { habits: [{ id: "a", name: "Read", log: {} }], tasks: [], photos: {}, diet: {}, hours: {} });
+    saveProfileData("Bob", { habits: [{ id: "b", name: "Run", log: {} }], tasks: [], photos: {}, diet: {}, hours: {} });
+    expect(loadProfileData("Alice").habits).toEqual([{ id: "a", name: "Read", log: {} }]);
+    expect(loadProfileData("Bob").habits).toEqual([{ id: "b", name: "Run", log: {} }]);
   });
 
   it("falls back to safe defaults per-field when the stored object is corrupted JSON", () => {
@@ -93,7 +93,7 @@ describe("loadProfileData", () => {
     );
     const result = loadProfileData("Weird");
     expect(result.habits).toEqual([]); // invalid type -> safe default
-    expect(result.tasks).toEqual([{ id: "1" }]); // valid type -> preserved
+    expect(result.tasks).toEqual([]); // malformed task -> removed
     expect(result.photos).toEqual({}); // array is not a valid "photos" shape
     expect(result.diet).toEqual({});
     expect(result.hours).toEqual({});
@@ -125,5 +125,22 @@ describe("estimateStorageUsedMB", () => {
     localStorage.setItem("some-key", "x".repeat(10000));
     const after = estimateStorageUsedMB();
     expect(after).toBeGreaterThan(before);
+  });
+});
+
+it("filters nested records that would break the tracker and preserves valid siblings", () => {
+  const day = "2026-03-01";
+  const valid = { id: "good", name: "Read", log: {} };
+  localStorage.setItem(dataKey("Weird"), JSON.stringify({
+    habits: [null, { id: "bad", name: "No log" }, valid],
+    tasks: [{ id: "bad", due: day, name: "Wrong priority", priority: "bogus", done: false }],
+    photos: { [day]: {} },
+    diet: { [day]: [null, { id: "ok", name: "Water", calories: 0 }] },
+    hours: { [day]: [{ id: "bad", title: "Missing items" }] },
+  }));
+  expect(loadProfileData("Weird")).toEqual({
+    habits: [valid], tasks: [], photos: {},
+    diet: { [day]: [{ id: "ok", name: "Water", calories: 0 }] },
+    hours: { [day]: [] },
   });
 });

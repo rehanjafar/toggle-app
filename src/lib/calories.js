@@ -17,9 +17,12 @@ const CALORIE_TABLE = [
 ];
 
 const FALLBACK_CALORIES = 250;
+const SPECIFIC_FIRST = [...CALORIE_TABLE].sort(([a], [b]) =>
+  b.split(" ").length - a.split(" ").length
+);
 
 export function estimateCalories(name) {
-  const n = name.toLowerCase();
-  for (const [key, cal] of CALORIE_TABLE) if (n.includes(key)) return cal;
+  const n = ` ${name.toLowerCase().replace(/[^a-z]+/g, " ").trim()} `;
+  for (const [key, cal] of SPECIFIC_FIRST) if (n.includes(` ${key} `)) return cal;
   return FALLBACK_CALORIES;
 }
